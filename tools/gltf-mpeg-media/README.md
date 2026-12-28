@@ -104,7 +104,7 @@ Paths in a spec file are relative to the spec file. When a media item has severa
 Media item keys: `name`, `uri` or `alternatives`, `autoplay`, `autoplayGroup`, `loop`, `controls`, `startTime`, `startTimeOffset`, `endTimeOffset`.
 
 Binding keys:
-- video: `material`, `track`, `format`, `slot`, `header`, `poster`, `width`, `height`, `fps`
+- video: `material`, `track`, `format`, `slot`, `header`, `poster`, `width`, `height`, `fps`, and for a planar YCbCr 4:2:0 `format` (`VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM` or `VK_FORMAT_G8_B8R8_2PLANE_420_UNORM_KHR`) `ycbcrModel` (`709`, `601` or `2020`, default `709`) and `ycbcrRange` (`narrow` or `full`, default `narrow`). A planar format stores the decoded planes as bytes (`SCALAR`, width × height + 2 × ⌈width/2⌉ × ⌈height/2⌉ elements), and the texture gets a sampler of its own with `MPEG_sampler_YCbCr`, chroma cosited horizontally and midpoint vertically, as H.264 and HEVC place it by default
 - audio: `node`, `track`, `frameSamples`, `header`, `sampleRate`, `attenuation`, `attenuationParameters`, `referenceDistance`, `pregain`
 - animationTiming: `count` (required), `scene` (index or name, default: the default scene), `track`, `header` (default on), `updateRate`
 - lightPunctual: `light` (index or name of a `KHR_lights_punctual` light), `nature` (`PHYSICAL`, `VIRTUAL`, `PHYSICAL_VIRTUAL`, `UNSPECIFIED`; default `VIRTUAL`), and the track index of each timed attribute: `color` (FLOAT VEC3), `intensity` and `range` (FLOAT SCALAR). It adds the light to the `lights` array of `MPEG_lights_punctual` (JSON schema A.16), with one timed accessor and circular buffer per attribute. Without any track, the light keeps its KHR values.

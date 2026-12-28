@@ -73,7 +73,8 @@ def package(doc, spec, base_dir, out_dir, opts):
                 packager.bind_video(index, b["material"], track=b.get("track"),
                                     slot=b.get("slot", "baseColorTexture"), fmt=b.get("format", "RGB"),
                                     header=b.get("header", False), poster=poster,
-                                    width=b.get("width"), height=b.get("height"), fps=b.get("fps"))
+                                    width=b.get("width"), height=b.get("height"), fps=b.get("fps"),
+                                    ycbcr_model=b.get("ycbcrModel", "709"), ycbcr_range=b.get("ycbcrRange", "narrow"))
             elif b["type"] == "audio":
                 packager.bind_audio(index, b["node"], track=b.get("track"),
                                     frame_samples=b.get("frameSamples", 1024), header=b.get("header", True),

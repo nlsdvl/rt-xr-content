@@ -31,7 +31,16 @@ VIDEO_FORMATS = {
     "BGR": "VEC3",
     "RGBA": "VEC4",
     "BGRA": "VEC4",
+    # planar YCbCr 4:2:0: a luma plane, then the chroma planes at half the width and height (rounded up), stored
+    # as bytes; the renderer converts them to RGB as the texture's MPEG_sampler_YCbCr says
+    "VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM": "SCALAR",
+    "VK_FORMAT_G8_B8R8_2PLANE_420_UNORM_KHR": "SCALAR",
 }
+PLANAR_420 = ("VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM", "VK_FORMAT_G8_B8R8_2PLANE_420_UNORM_KHR")
+
+# MPEG_sampler_YCbCr values (VkSamplerYcbcrModelConversion, VkSamplerYcbcrRange, VkChromaLocation)
+YCBCR_MODELS = {"709": 2, "601": 3, "2020": 4}
+YCBCR_RANGES = {"full": 0, "narrow": 1}
 
 TEXTURE_SLOTS = ("baseColorTexture", "emissiveTexture")
 
@@ -161,8 +170,13 @@ class Packager:
     # -- video ---------------------------------------------------------------
 
     def bind_video(self, media_index, material, track=None, slot="baseColorTexture", fmt="RGB",
-                   header=False, poster=None, width=None, height=None, fps=None):
-        """Create a video texture for `media_index` and assign it to `material` (name or index)."""
+                   header=False, poster=None, width=None, height=None, fps=None, ycbcr_model="709",
+                   ycbcr_range="narrow"):
+        """Create a video texture for `media_index` and assign it to `material` (name or index).
+
+        With a planar YCbCr 4:2:0 `fmt`, the texture's sampler gets MPEG_sampler_YCbCr with `ycbcr_model` (709, 601
+        or 2020) and `ycbcr_range` (narrow or full), and the chroma location of H.264 and HEVC by default: cosited
+        horizontally, midpoint vertically."""
         if fmt not in VIDEO_FORMATS:
             raise ValueError(f"unsupported video format {fmt} (expected one of {', '.join(VIDEO_FORMATS)})")
         if slot not in TEXTURE_SLOTS:
@@ -183,8 +197,15 @@ class Packager:
 
         accessor_type = VIDEO_FORMATS[fmt]
         label = f"{self._media_label(media_index)}.video"
+        if fmt in PLANAR_420:
+            if ycbcr_model not in YCBCR_MODELS or ycbcr_range not in YCBCR_RANGES:
+                raise ValueError(f"unsupported YCbCr conversion {ycbcr_model}/{ycbcr_range} "
+                                 f"(expected {', '.join(YCBCR_MODELS)} and {', '.join(YCBCR_RANGES)})")
+            count = width * height + 2 * ((width + 1) // 2) * ((height + 1) // 2)
+        else:
+            count = width * height
         accessor = self._timed_accessor(media_index, track_index, UNSIGNED_BYTE, accessor_type,
-                                        width * height, rate, header, label)
+                                        count, rate, header, label)
 
         mat = self.gltf["materials"][mat_index]
         holder = mat.setdefault("pbrMetallicRoughness", {}) if slot == "baseColorTexture" else mat
@@ -208,6 +229,18 @@ class Packager:
             texture["source"] = G.append(self.gltf, "images", {"uri": poster, "mimeType": _image_mime(poster)})
         if "sampler" not in texture:
             texture["sampler"] = G.append(self.gltf, "samplers", {"magFilter": LINEAR, "minFilter": LINEAR})
+        if fmt in PLANAR_420:
+            # a sampler of its own: the conversion applies to this texture only
+            sampler = {k: v for k, v in self.gltf["samplers"][texture["sampler"]].items() if k != "extensions"}
+            G.set_ext(sampler, G.MPEG_SAMPLER_YCBCR, {
+                "ycbcrModel": YCBCR_MODELS[ycbcr_model],
+                "ycbcrRange": YCBCR_RANGES[ycbcr_range],
+                "chromaFilter": 0,
+                "xChromaOffset": 0,
+                "yChromaOffset": 1,
+            })
+            texture["sampler"] = G.append(self.gltf, "samplers", sampler)
+            self._use(G.MPEG_SAMPLER_YCBCR)
         G.set_ext(texture, G.MPEG_TEXTURE_VIDEO, {
             "accessor": accessor,
             "width": width,

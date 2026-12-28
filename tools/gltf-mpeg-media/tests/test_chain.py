@@ -114,6 +114,24 @@ def test_video_header_is_aligned():
     assert data["byteOffset"] % 4 == 0 and data["byteOffset"] >= header["byteLength"]
 
 
+def test_planar_ycbcr_video():
+    g = scene()
+    p = Packager(g)
+    tex = p.bind_video(p.add_media([mp4(w=961, h=481)]), "Screen", fmt="VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM")
+    a = g["accessors"][-1]
+    # luma, then two chroma planes at half the size, rounded up
+    assert (a["type"], a["componentType"], a["count"]) == ("SCALAR", UNSIGNED_BYTE, 961 * 481 + 2 * 481 * 241)
+    assert g["buffers"][-1]["byteLength"] == a["count"] * 2
+    sampler = g["samplers"][g["textures"][tex]["sampler"]]
+    assert sampler["extensions"]["MPEG_sampler_YCbCr"] == {
+        "ycbcrModel": 2, "ycbcrRange": 1, "chromaFilter": 0, "xChromaOffset": 0, "yChromaOffset": 1}
+    assert sampler["magFilter"] == 9729
+    assert "extensions" not in g["samplers"][0]  # the poster's sampler is left as it was
+    assert "MPEG_sampler_YCbCr" in g["extensionsUsed"]
+    with pytest.raises(ValueError):
+        p.bind_video(p.add_media([mp4()]), "Screen", fmt="VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM", ycbcr_model="bt709")
+
+
 def test_shared_texture_is_copied():
     g = scene()
     g["materials"].append({"name": "Other", "emissiveTexture": {"index": 0}})
